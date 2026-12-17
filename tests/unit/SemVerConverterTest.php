@@ -98,50 +98,43 @@ class SemVerConverterTest extends \PHPUnit\Framework\TestCase
 
     public function testEncodeSimple()
     {
-        $result = (new SemVerConverter)->encode(100200300);
-        $this->assertEquals('1.2.3', $result);
-        $result = (new SemVerConverter)->encode(200300);
-        $this->assertEquals('0.2.3', $result);
-        $result = (new SemVerConverter)->encode(300);
-        $this->assertEquals('0.0.3', $result);
+        $cases = [
+            100200300 => '100.200.300',
+            200300    => '0.200.300',
+            300       => '0.0.300',
+            100000000 => '100.0.0',
+            10000000  => '10.0.0',
+            1000000   => '1.0.0',
+            100000    => '0.100.0',
+            10000     => '0.10.0',
+            1000      => '0.1.0',
+            100       => '0.0.100',
+            10        => '0.0.10',
+            1         => '0.0.1',
+            123456789 => '123.456.789',
+            12345678  => '12.345.678',
+            1234567   => '1.234.567',
+            123456    => '0.123.456',
+            12345     => '0.12.345',
+            1234      => '0.1.234',
+            123       => '0.0.123',
+            12        => '0.0.12',
+        ];
 
-        $result = (new SemVerConverter)->encode(100000000);
-        $this->assertEquals('1.0.0', $result);
-        $result = (new SemVerConverter)->encode(10000000);
-        $this->assertEquals('1.0.0', $result);
-        $result = (new SemVerConverter)->encode(1000000);
-        $this->assertEquals('1.0.0', $result);
-        $result = (new SemVerConverter)->encode(100000);
-        $this->assertEquals('0.1.0', $result);
-        $result = (new SemVerConverter)->encode(10000);
-        $this->assertEquals('0.1.0', $result);
-        $result = (new SemVerConverter)->encode(1000);
-        $this->assertEquals('0.1.0', $result);
-        $result = (new SemVerConverter)->encode(100);
-        $this->assertEquals('0.0.1', $result);
-        $result = (new SemVerConverter)->encode(10);
-        $this->assertEquals('0.0.1', $result);
-        $result = (new SemVerConverter)->encode(1);
-        $this->assertEquals('0.0.1', $result);
+        foreach($cases as $number => $expected)
+        {
+            $this->assertSame($expected, (new SemVerConverter)->encode($number));
+        }
+    }
 
-        $result = (new SemVerConverter)->encode(123456789);
-        $this->assertEquals('123.456.789', $result);
-        $result = (new SemVerConverter)->encode(12345678);
-        $this->assertEquals('12.345.678', $result);
-        $result = (new SemVerConverter)->encode(1234567);
-        $this->assertEquals('1.234.567', $result);
-        $result = (new SemVerConverter)->encode(123456);
-        $this->assertEquals('0.123.456', $result);
-        $result = (new SemVerConverter)->encode(12345);
-        $this->assertEquals('0.12.345', $result);
-        $result = (new SemVerConverter)->encode(1234);
-        $this->assertEquals('0.1.234', $result);
-        $result = (new SemVerConverter)->encode(123);
-        $this->assertEquals('0.0.123', $result);
-        $result = (new SemVerConverter)->encode(12);
-        $this->assertEquals('0.0.12', $result);
-        $result = (new SemVerConverter)->encode(1);
-        $this->assertEquals('0.0.1', $result);
+    public function testEncodeDecodeRoundTrip()
+    {
+        $converter = new SemVerConverter;
+
+        foreach([ '10.4.37', '1.2.3', '0.0.10', '0.10.0', '100.0.1', '0.0.0', '999.999.999' ] as $version)
+        {
+            $this->assertSame($version, $converter->encode($converter->decode($version)));
+        }
     }
 
     public function testEncodeZero()
@@ -151,5 +144,56 @@ class SemVerConverterTest extends \PHPUnit\Framework\TestCase
 
         $result = (new SemVerConverter)->encode('00000000');
         $this->assertEquals('0.0.0', $result);
+    }
+
+    public function testConvertFiveDigitsPerSection()
+    {
+        $converter = new SemVerConverter(5);
+
+        $result = $converter->convert('1.2.3');
+        $this->assertEquals('10000200003', $result[0]['from'][0]);
+
+        $result = $converter->convert('10.4.37');
+        $this->assertEquals('100000400037', $result[0]['from'][0]);
+
+        $result = $converter->convert('12345.67890.12345');
+        $this->assertEquals('123456789012345', $result[0]['from'][0]);
+    }
+
+    public function testEncodeFiveDigitsPerSection()
+    {
+        $cases = [
+            '0'               => '0.0.0',
+            '1'               => '0.0.1',
+            '10'              => '0.0.10',
+            '100000'          => '0.1.0',
+            '100000400037'    => '10.4.37',
+            '10000200003'    => '1.2.3',
+            '123456789012345' => '12345.67890.12345',
+            '99999999999999'  => '9999.99999.99999',
+        ];
+
+        foreach($cases as $number => $expected)
+        {
+            $this->assertSame($expected, (new SemVerConverter(5))->encode($number));
+        }
+    }
+
+    public function testEncodeDecodeRoundTripFiveDigitsPerSection()
+    {
+        $converter = new SemVerConverter(5);
+
+        foreach([ '10.4.37', '1.2.3', '0.0.10', '0.10.0', '100.0.1', '0.0.0', '12345.67890.12345' ] as $version)
+        {
+            $this->assertSame($version, $converter->encode($converter->decode($version)));
+        }
+    }
+
+    public function testEncodeFiveDigitsPerSectionWithFourSections()
+    {
+        $converter = new SemVerConverter(5, 4);
+
+        $this->assertSame('0.0.0.1', $converter->encode(1));
+        $this->assertSame('1.2.3.4', $converter->encode($converter->decode('1.2.3.4')));
     }
 }
