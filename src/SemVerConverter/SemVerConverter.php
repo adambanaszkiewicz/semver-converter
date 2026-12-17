@@ -113,41 +113,21 @@ class SemVerConverter
      */
     public function encode($version)
     {
-        $version  = (string) $version;
-        $numbers  = array_reverse(str_split($version));
-        $sections = array_chunk($numbers, $this->sections);
-        $sections = array_reverse($sections);
-        $sections = array_map('array_reverse', $sections);
+        // Leading zeros carry no information; zeros inside sections do.
+        $version = ltrim((string) $version, '0');
 
-        foreach($sections as $k1 => $digits)
+        if($version === '')
         {
-            foreach($digits as $k2 => $digit)
-            {
-                if($digit == '0')
-                {
-                    unset($sections[$k1][$k2]);
-                }
-            }
-
-            if($sections[$k1] === [])
-                $sections[$k1] = 0;
-            else
-                $sections[$k1] = implode($sections[$k1]);
+            $version = '0';
         }
 
-        $count = count($sections);
+        // Pad to a full number of sections, then cut into chunks of $zeros digits.
+        $length   = (int) (ceil(strlen($version) / $this->zeros) * $this->zeros);
+        $version  = str_pad($version, $length, '0', STR_PAD_LEFT);
+        $sections = array_map('intval', str_split($version, $this->zeros));
 
-        if($count === 0)
-        {
-            for($i = 0; $i < $this->sections; $i++)
-                $sections[$i] = 0;
-        }
-        if($count === 1)
-        {
-            array_unshift($sections, 0);
-            array_unshift($sections, 0);
-        }
-        if($count === 2)
+        // Always return at least as many sections as configured.
+        while(count($sections) < $this->sections)
         {
             array_unshift($sections, 0);
         }
